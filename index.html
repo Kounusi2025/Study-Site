@@ -1,0 +1,98 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101827">
+  <title>Study Site DEMO</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>STUDY SITE</h1>
+    <span class="version">DEMO</span>
+  </header>
+
+  <main class="container">
+    <section class="settings">
+      <button id="soundToggle" class="setting-button">🔊 効果音 ON</button>
+      <button id="bgmToggle" class="setting-button">🎵 BGM OFF</button>
+    </section>
+
+    <section id="game" class="panel">
+      <div class="status">
+        <span>問題 <b id="number">1 / 10</b></span>
+        <span>HP <b id="hp">❤️❤️❤️</b></span>
+        <span>残り時間 <b id="time">10:00</b></span>
+      </div>
+
+      <div class="progress-track">
+        <div id="progressBar" class="progress-bar"></div>
+      </div>
+
+      <div class="combo-area">
+        <span>COMBO</span>
+        <strong id="combo">0</strong>
+        <span id="comboMessage"></span>
+      </div>
+
+      <div id="questionCard" class="question-card">
+        <p class="question-label">次の英単語の意味は？</p>
+        <h2 id="word">apple</h2>
+      </div>
+
+      <div id="choices" class="choices"></div>
+
+      <div id="feedback" class="feedback hidden">
+        <h3 id="feedbackTitle"></h3>
+        <p id="feedbackText"></p>
+      </div>
+
+      <button id="nextBtn" class="main-button hidden">次の問題へ</button>
+    </section>
+
+    <section id="result" class="panel hidden">
+      <h2>RESULT</h2>
+      <p id="resultMessage" class="result-message"></p>
+
+      <div class="result-stats">
+        <div>
+          <span>スコア</span>
+          <strong id="resultScore">0 / 10</strong>
+        </div>
+        <div>
+          <span>残りHP</span>
+          <strong id="resultHP">❤️❤️❤️</strong>
+        </div>
+        <div>
+          <span>最高コンボ</span>
+          <strong id="resultCombo">0</strong>
+        </div>
+      </div>
+
+      <button id="restartBtn" class="main-button">もう一度プレイ</button>
+    </section>
+
+    <section class="panel weak-panel">
+      <div class="weak-heading">
+        <h2>📚 苦手単語リスト</h2>
+        <span id="weakWordCount">0単語</span>
+      </div>
+      <p class="weak-description">間違えた単語が自動で記録されます。</p>
+      <div id="weakWords" class="weak-words">
+        <p class="empty-message">まだ苦手単語はありません。</p>
+      </div>
+      <button id="clearWeakBtn" class="sub-button">苦手単語を削除</button>
+    </section>
+
+    <footer>
+      <p>Created by @HK</p>
+      <p>STUDY SITE DEMO</p>
+    </footer>
+  </main>
+
+  <script src="words.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
