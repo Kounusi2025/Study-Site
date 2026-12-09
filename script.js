@@ -1,36 +1,37 @@
 
 "use strict";
 
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
 
-const TOTAL_QUESTIONS = 10;
-const START_HP = 3;
+const TOTAL = 10;
+const MAX_HP = 3;
 const GAME_TIME = 600;
 
-const STORAGE_KEYS = {
-  weak: "studySiteWeakWordsV11",
+const KEYS = {
+  stats: "studySiteStatsV12",
   sound: "studySiteSoundV11",
   bgm: "studySiteBgmV11"
 };
 
 let questions = [];
-let currentIndex = 0;
+let index = 0;
 let score = 0;
-let hp = START_HP;
+let hp = MAX_HP;
 let combo = 0;
-let maxCombo = 0;
+let bestCombo = 0;
 let timeLeft = GAME_TIME;
-let timerId = null;
+let timer = null;
 let answered = false;
 let finished = false;
 
-let soundEnabled = readSetting(STORAGE_KEYS.sound, true);
-let bgmEnabled = readSetting(STORAGE_KEYS.bgm, false);
+let soundOn = readSetting(KEYS.sound, true);
+let bgmOn = readSetting(KEYS.bgm, false);
 
-let audioContext = null;
+let audio = null;
 let bgmTimer = null;
-let bgmStep = 0;
+let bgmIndex = 0;
 
+// 保存
 function readSetting(key, fallback) {
   try {
     const value = localStorage.getItem(key);
@@ -40,119 +41,108 @@ function readSetting(key, fallback) {
   }
 }
 
-function saveSetting(key, value) {
+function readData(key, fallback) {
   try {
-    localStorage.setItem(key, String(value));
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
   } catch {
-    // 保存できない環境でもゲームは続行する
+    return fallback;
   }
 }
 
-function shuffle(array) {
-  const result = [...array];
-
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-
-  return result;
+function saveData(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
 }
 
-// -------------------------
-// オーディオ
-// -------------------------
+// 画面切り替え
+function showPage(id) {
+  document.querySelectorAll(".page").forEach(page => {
+    page.classList.toggle("hidden", page.id !== id);
+  });
 
-function getAudioContext() {
-  const AudioContextClass =
-    window.AudioContext || window.webkitAudioContext;
-
-  if (!AudioContextClass) return null;
-
-  if (!audioContext) {
-    audioContext = new AudioContextClass();
-  }
-
-  if (audioContext.state === "suspended") {
-    audioContext.resume().catch(() => {});
-  }
-
-  return audioContext;
+  if (id === "wordsPage") renderWordList();
+  if (id === "statsPage") renderStats();
 }
 
-function playTone(frequency, duration, type = "sine", volume = 0.08) {
-  if (!soundEnabled) return;
+// 音声
+function getAudio() {
+  const AudioClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioClass) return null;
 
-  const ctx = getAudioContext();
+  if (!audio) audio = new AudioClass();
+
+  if (audio.state === "suspended") {
+    audio.resume().catch(() => {});
+  }
+
+  return audio;
+}
+
+function tone(freq, duration = 0.15, volume = 0.07) {
+  if (!soundOn) return;
+
+  const ctx = getAudio();
   if (!ctx) return;
 
-  const oscillator = ctx.createOscillator();
+  const osc = ctx.createOscillator();
   const gain = ctx.createGain();
 
-  oscillator.type = type;
-  oscillator.frequency.setValueAtTime(frequency, ctx.currentTime);
-
+  osc.frequency.value = freq;
   gain.gain.setValueAtTime(volume, ctx.currentTime);
   gain.gain.exponentialRampToValueAtTime(
     0.001,
     ctx.currentTime + duration
   );
 
-  oscillator.connect(gain);
+  osc.connect(gain);
   gain.connect(ctx.destination);
-
-  oscillator.start();
-  oscillator.stop(ctx.currentTime + duration);
+  osc.start();
+  osc.stop(ctx.currentTime + duration);
 }
 
-function playCorrectSound() {
-  playTone(660, 0.12);
-  setTimeout(() => playTone(880, 0.18), 100);
+function playCorrect() {
+  tone(660);
+  setTimeout(() => tone(880), 100);
 }
 
-function playWrongSound() {
-  playTone(220, 0.25, "triangle", 0.07);
+function playWrong() {
+  tone(220, 0.25);
 }
 
-function playComboSound() {
-  playTone(660, 0.12);
-  setTimeout(() => playTone(880, 0.12), 100);
-  setTimeout(() => playTone(1100, 0.2), 200);
+function playCombo() {
+  tone(660);
+  setTimeout(() => tone(880), 100);
+  setTimeout(() => tone(1100), 200);
 }
 
+// BGM
 function startBGM() {
   stopBGM();
+  if (!bgmOn) return;
 
-  if (!bgmEnabled) return;
-
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
-  const notes = [261.63, 329.63, 392.00, 329.63];
+  const notes = [261.63, 329.63, 392, 329.63];
 
   bgmTimer = setInterval(() => {
-    if (!bgmEnabled) return;
+    if (!bgmOn || finished) return;
 
-    const frequency = notes[bgmStep % notes.length];
-    bgmStep++;
+    const ctx = getAudio();
+    if (!ctx) return;
 
-    const oscillator = ctx.createOscillator();
+    const osc = ctx.createOscillator();
     const gain = ctx.createGain();
 
-    oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
-
-    gain.gain.setValueAtTime(0.018, ctx.currentTime);
+    osc.frequency.value = notes[bgmIndex++ % notes.length];
+    gain.gain.setValueAtTime(0.015, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(
       0.001,
-      ctx.currentTime + 0.65
+      ctx.currentTime + 0.5
     );
 
-    oscillator.connect(gain);
+    osc.connect(gain);
     gain.connect(ctx.destination);
-
-    oscillator.start();
-    oscillator.stop(ctx.currentTime + 0.65);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.5);
   }, 700);
 }
 
@@ -164,231 +154,162 @@ function stopBGM() {
 }
 
 function updateSoundButtons() {
-  $("soundToggle").textContent =
-    soundEnabled ? "🔊 効果音 ON" : "🔇 効果音 OFF";
+  $("soundToggle").textContent = soundOn
+    ? "🔊 効果音 ON"
+    : "🔇 効果音 OFF";
 
-  $("bgmToggle").textContent =
-    bgmEnabled ? "🎵 BGM ON" : "🎵 BGM OFF";
+  $("bgmToggle").textContent = bgmOn
+    ? "🎵 BGM ON"
+    : "🎵 BGM OFF";
 }
 
-// -------------------------
-// 苦手単語の保存
-// -------------------------
+// 配列シャッフル
+function shuffle(array) {
+  const result = [...array];
 
-function getWeakWords() {
-  try {
-    const saved = JSON.parse(
-      localStorage.getItem(STORAGE_KEYS.weak) || "{}"
-    );
-
-    return saved && typeof saved === "object" ? saved : {};
-  } catch {
-    return {};
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
   }
+
+  return result;
 }
 
-function saveWeakWord(question) {
-  const weakWords = getWeakWords();
-  const key = question.word;
-
-  if (!weakWords[key]) {
-    weakWords[key] = {
-      word: question.word,
-      meaning: question.meaning,
-      explanation: question.explanation,
-      missCount: 0,
-      lastMissed: ""
-    };
-  }
-
-  weakWords[key].missCount++;
-  weakWords[key].meaning = question.meaning;
-  weakWords[key].explanation = question.explanation;
-  weakWords[key].lastMissed = new Date().toLocaleDateString("ja-JP");
-
-  try {
-    localStorage.setItem(
-      STORAGE_KEYS.weak,
-      JSON.stringify(weakWords)
-    );
-  } catch {
-    // 保存できない場合もゲームは続行する
-  }
-
-  renderWeakWords();
-}
-
-function renderWeakWords() {
-  const weakWords = Object.values(getWeakWords())
-    .sort((a, b) => b.missCount - a.missCount);
-
-  $("weakWordCount").textContent =
-    `${weakWords.length}単語`;
-
-  const container = $("weakWords");
-  container.replaceChildren();
-
-  if (weakWords.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "empty-message";
-    empty.textContent = "まだ苦手単語はありません。";
-    container.appendChild(empty);
-    return;
-  }
-
-  weakWords.forEach((item) => {
-    const row = document.createElement("div");
-    row.className = "weak-item";
-
-    const info = document.createElement("div");
-
-    const word = document.createElement("strong");
-    word.textContent = `${item.word} - ${item.meaning}`;
-
-    const explanation = document.createElement("small");
-    explanation.textContent = item.explanation || "";
-
-    info.append(word, explanation);
-
-    const count = document.createElement("span");
-    count.className = "miss-count";
-    count.textContent = `${item.missCount}回ミス`;
-
-    row.append(info, count);
-    container.appendChild(row);
-  });
-}
-
-// -------------------------
-// ゲーム開始
-// -------------------------
-
+// 問題生成
 function createQuestions() {
   if (!Array.isArray(WORDS) || WORDS.length < 4) {
-    alert("words.js に4単語以上登録してください。");
+    alert("単語を4種類以上登録してください。");
     return false;
   }
 
-  const shuffled = shuffle(WORDS);
-  questions = shuffled.slice(
-    0,
-    Math.min(TOTAL_QUESTIONS, shuffled.length)
-  );
+  const meanings = new Set(WORDS.map(item => item.meaning));
 
+  if (meanings.size < 4) {
+    alert("異なる日本語訳を4種類以上登録してください。");
+    return false;
+  }
+
+  questions = shuffle(WORDS).slice(0, TOTAL);
   return true;
 }
 
+// ゲーム開始
 function startGame() {
   if (!createQuestions()) return;
 
-  currentIndex = 0;
+  clearInterval(timer);
+  timer = null;
+  stopBGM();
+
+  index = 0;
   score = 0;
-  hp = START_HP;
+  hp = MAX_HP;
   combo = 0;
-  maxCombo = 0;
+  bestCombo = 0;
   timeLeft = GAME_TIME;
   answered = false;
   finished = false;
+  bgmIndex = 0;
 
-  clearInterval(timerId);
   $("game").classList.remove("hidden");
   $("result").classList.add("hidden");
-  document.body.classList.remove("answer-locked");
 
-  updateStatus();
+  showPage("playPage");
+  updateSoundButtons();
   showQuestion();
+  updateTimer();
 
-  startTimer();
+  timer = setInterval(() => {
+    if (finished) return;
 
-  if (bgmEnabled) {
-    startBGM();
-  }
+    timeLeft--;
+    updateTimer();
+
+    if (timeLeft <= 0) finishGame("時間切れ！");
+  }, 1000);
+
+  if (bgmOn) startBGM();
 }
 
+// 問題表示
 function showQuestion() {
-  if (finished) return;
-
   answered = false;
-  document.body.classList.remove("answer-locked");
 
-  const question = questions[currentIndex];
+  const item = questions[index];
 
-  $("number").textContent =
-    `${currentIndex + 1} / ${questions.length}`;
-
-  $("word").textContent = question.word;
+  $("number").textContent = `${index + 1} / ${questions.length}`;
+  $("word").textContent = item.word;
   $("feedback").classList.add("hidden");
   $("nextBtn").classList.add("hidden");
   $("comboMessage").textContent = "";
 
-  const card = $("questionCard");
-  card.classList.remove("correct-animation", "wrong-animation");
+  $("questionCard").classList.remove(
+    "correct-animation",
+    "wrong-animation"
+  );
 
   const meanings = [...new Set(
     WORDS
       .map(item => item.meaning)
-      .filter(meaning => meaning !== question.meaning)
+      .filter(meaning => meaning !== item.meaning)
   )];
 
-  const choices = shuffle([
-    question.meaning,
+  const options = shuffle([
+    item.meaning,
     ...shuffle(meanings).slice(0, 3)
   ]);
 
-  const choiceContainer = $("choices");
-  choiceContainer.replaceChildren();
+  const choices = $("choices");
+  choices.replaceChildren();
 
-  choices.forEach((meaning) => {
+  options.forEach(meaning => {
     const button = document.createElement("button");
     button.className = "choice";
     button.textContent = meaning;
-    button.addEventListener("click", () => {
-      answerQuestion(meaning, button);
-    });
-
-    choiceContainer.appendChild(button);
+    button.addEventListener("click", () => answer(meaning, button));
+    choices.appendChild(button);
   });
 
   updateStatus();
 }
 
-function answerQuestion(selectedMeaning, selectedButton) {
+// 回答
+function answer(selected, selectedButton) {
   if (answered || finished) return;
-
   answered = true;
 
-  const question = questions[currentIndex];
-  const isCorrect = selectedMeaning === question.meaning;
+  const item = questions[index];
+  const correct = selected === item.meaning;
 
-  const buttons = [...$("choices").querySelectorAll("button")];
-
-  buttons.forEach((button) => {
+  $("choices").querySelectorAll("button").forEach(button => {
     button.disabled = true;
 
-    if (button.textContent === question.meaning) {
+    if (button.textContent === item.meaning) {
       button.classList.add("correct");
     }
   });
 
-  if (isCorrect) {
+  if (correct) {
     score++;
     combo++;
-    maxCombo = Math.max(maxCombo, combo);
+    bestCombo = Math.max(bestCombo, combo);
 
     selectedButton.classList.add("correct");
     $("feedbackTitle").textContent = "⭕ 正解！";
     $("feedbackText").textContent = "その調子！次の問題も頑張ろう。";
 
     $("questionCard").classList.add("correct-animation");
-    playCorrectSound();
+    playCorrect();
 
     if (combo === 5 || combo === 10) {
       $("comboMessage").textContent =
-        combo === 10 ? "🔥 PERFECT 10 COMBO!" : "✨ 5 COMBO!";
+        combo === 10 ? "🔥 PERFECT 10!" : "✨ 5 COMBO!";
+
       $("combo").classList.remove("combo-animation");
       void $("combo").offsetWidth;
       $("combo").classList.add("combo-animation");
-      playComboSound();
+
+      playCombo();
     }
   } else {
     hp--;
@@ -396,171 +317,243 @@ function answerQuestion(selectedMeaning, selectedButton) {
 
     selectedButton.classList.add("wrong");
     $("feedbackTitle").textContent = "❌ 不正解";
-
     $("feedbackText").textContent =
-      `正解は「${question.meaning}」です。${question.explanation || ""}`;
+      `正解は「${item.meaning}」です。${item.explanation || ""}`;
 
     $("questionCard").classList.add("wrong-animation");
     $("game").classList.remove("damage-animation");
     void $("game").offsetWidth;
     $("game").classList.add("damage-animation");
 
-    saveWeakWord(question);
-    playWrongSound();
+    playWrong();
   }
 
   $("feedback").classList.remove("hidden");
   $("nextBtn").classList.remove("hidden");
 
-  document.body.classList.add("answer-locked");
-
   $("nextBtn").textContent =
-    currentIndex === questions.length - 1 || hp <= 0
+    hp <= 0 || index === questions.length - 1
       ? "結果を見る"
       : "次の問題へ";
 
   updateStatus();
 }
 
-// -------------------------
-// 表示更新
-// -------------------------
-
+// ステータス
 function updateStatus() {
   $("hp").textContent =
     "❤️".repeat(Math.max(0, hp)) +
-    "🖤".repeat(Math.max(0, START_HP - hp));
+    "🖤".repeat(Math.max(0, MAX_HP - hp));
 
   $("combo").textContent = combo;
-
   $("progressBar").style.width =
-    `${(currentIndex / questions.length) * 100}%`;
+    `${(index + (answered ? 1 : 0)) / questions.length * 100}%`;
 }
 
-// -------------------------
-// タイマー
-// -------------------------
-
-function startTimer() {
-  updateTimerDisplay();
-
-  timerId = setInterval(() => {
-    if (finished) return;
-
-    timeLeft--;
-    updateTimerDisplay();
-
-    if (timeLeft <= 0) {
-      finishGame("時間切れ！");
-    }
-  }, 1000);
-}
-
-function updateTimerDisplay() {
-  const minutes = Math.floor(timeLeft / 60);
-  const seconds = timeLeft % 60;
+function updateTimer() {
+  const min = Math.floor(timeLeft / 60);
+  const sec = timeLeft % 60;
 
   $("time").textContent =
-    `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    `${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
 }
 
-// -------------------------
-// 次の問題・結果
-// -------------------------
-
+// 次の問題
 function nextQuestion() {
   if (!answered || finished) return;
 
-  if (hp <= 0 || currentIndex >= questions.length - 1) {
-    finishGame(
-      hp <= 0 ? "HPがなくなりました！" : "10問終了！"
-    );
+  if (hp <= 0 || index >= questions.length - 1) {
+    finishGame(hp <= 0 ? "HPがなくなりました！" : "10問終了！");
     return;
   }
 
-  currentIndex++;
+  index++;
   showQuestion();
 }
 
+// 統計
+function getStats() {
+  return readData(KEYS.stats, {
+    plays: 0,
+    correct: 0,
+    bestCombo: 0,
+    lastScore: 0
+  });
+}
+
+function saveStats() {
+  const stats = getStats();
+
+  stats.plays++;
+  stats.correct += score;
+  stats.bestCombo = Math.max(stats.bestCombo, bestCombo);
+  stats.lastScore = score;
+
+  saveData(KEYS.stats, stats);
+}
+
+function renderStats() {
+  const stats = getStats();
+
+  $("statPlays").textContent = stats.plays;
+  $("statCorrect").textContent = stats.correct;
+  $("statCombo").textContent = stats.bestCombo;
+  $("statLastScore").textContent = `${stats.lastScore} / ${TOTAL}`;
+}
+
+// ゲーム終了
 function finishGame(message) {
   if (finished) return;
 
   finished = true;
-  clearInterval(timerId);
+  clearInterval(timer);
+  timer = null;
   stopBGM();
 
-  document.body.classList.remove("answer-locked");
+  saveStats();
 
   $("game").classList.add("hidden");
   $("result").classList.remove("hidden");
 
   $("resultMessage").textContent = message;
-  $("resultScore").textContent =
-    `${score} / ${questions.length}`;
-
+  $("resultScore").textContent = `${score} / ${questions.length}`;
   $("resultHP").textContent =
     "❤️".repeat(Math.max(0, hp)) +
-    "🖤".repeat(Math.max(0, START_HP - hp));
-
-  $("resultCombo").textContent = maxCombo;
-
+    "🖤".repeat(Math.max(0, MAX_HP - hp));
+  $("resultCombo").textContent = bestCombo;
   $("progressBar").style.width = "100%";
-
-  renderWeakWords();
 }
 
-// -------------------------
-// イベント設定
-// -------------------------
+// 単語一覧
+function renderWordList() {
+  const search = $("wordSearch");
+  const list = $("wordList");
+  const count = $("wordListCount");
 
+  if (!search || !list || !count) return;
+
+  const keyword = search.value.trim().toLowerCase();
+
+  const filtered = WORDS.filter(item => [
+    item.word,
+    item.meaning,
+    item.example,
+    item.exampleMeaning
+  ].some(value => String(value || "").toLowerCase().includes(keyword)));
+
+  count.textContent = `${filtered.length} / ${WORDS.length} 単語`;
+  list.replaceChildren();
+
+  if (!filtered.length) {
+    const empty = document.createElement("div");
+    empty.className = "word-empty";
+    empty.textContent = "該当する単語が見つかりませんでした。";
+    list.appendChild(empty);
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+
+  filtered.forEach((item, i) => {
+    const card = document.createElement("article");
+    card.className = "word-card";
+
+    const number = document.createElement("span");
+    number.className = "word-card-number";
+    number.textContent = `WORD ${i + 1}`;
+
+    const word = document.createElement("strong");
+    word.className = "word-card-title";
+    word.textContent = item.word;
+
+    const meaning = document.createElement("div");
+    meaning.className = "word-card-meaning";
+    meaning.textContent = item.meaning;
+
+    card.append(number, word, meaning);
+
+    if (item.example) {
+      const example = document.createElement("div");
+      example.className = "word-example";
+
+      const label = document.createElement("span");
+      label.className = "word-example-label";
+      label.textContent = "EXAMPLE";
+
+      const sentence = document.createElement("p");
+      sentence.className = "word-example-sentence";
+      sentence.textContent = item.example;
+
+      example.append(label, sentence);
+
+      if (item.exampleMeaning) {
+        const translation = document.createElement("p");
+        translation.className = "word-example-meaning";
+        translation.textContent = item.exampleMeaning;
+        example.appendChild(translation);
+      }
+
+      card.appendChild(example);
+    }
+
+    fragment.appendChild(card);
+  });
+
+  list.appendChild(fragment);
+}
+
+// メニュー操作
+document.querySelectorAll("[data-page]").forEach(button => {
+  button.addEventListener("click", () => {
+    const target = button.dataset.page;
+
+    if (target === "playPage") {
+      startGame();
+      return;
+    }
+
+    if (target === "menuPage" && timer !== null) {
+      clearInterval(timer);
+      timer = null;
+      stopBGM();
+    }
+
+    showPage(target);
+  });
+});
+
+// ボタン操作
 $("nextBtn").addEventListener("click", nextQuestion);
-
 $("restartBtn").addEventListener("click", startGame);
+$("wordSearch").addEventListener("input", renderWordList);
 
 $("soundToggle").addEventListener("click", () => {
-  getAudioContext();
+  soundOn = !soundOn;
 
-  soundEnabled = !soundEnabled;
-  saveSetting(STORAGE_KEYS.sound, soundEnabled);
+  try {
+    localStorage.setItem(KEYS.sound, String(soundOn));
+  } catch {}
+
   updateSoundButtons();
-
-  if (soundEnabled) playTone(660, 0.12);
+  if (soundOn) tone(660);
 });
 
 $("bgmToggle").addEventListener("click", () => {
-  getAudioContext();
+  bgmOn = !bgmOn;
 
-  bgmEnabled = !bgmEnabled;
-  saveSetting(STORAGE_KEYS.bgm, bgmEnabled);
+  try {
+    localStorage.setItem(KEYS.bgm, String(bgmOn));
+  } catch {}
+
   updateSoundButtons();
 
-  if (bgmEnabled) {
+  if (bgmOn && !finished && timer !== null) {
     startBGM();
   } else {
     stopBGM();
   }
 });
 
-$("clearWeakBtn").addEventListener("click", () => {
-  const confirmed = confirm(
-    "保存した苦手単語をすべて削除しますか？"
-  );
-
-  if (!confirmed) return;
-
-  try {
-    localStorage.removeItem(STORAGE_KEYS.weak);
-  } catch {
-    // 保存領域が使えない場合
-  }
-
-  renderWeakWords();
-});
-
-// -------------------------
 // 初期化
-// -------------------------
-
 updateSoundButtons();
-renderWeakWords();
-startGame();
+showPage("menuPage");

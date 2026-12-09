@@ -3,93 +3,447 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101827">
-  <title>Study Site DEMO</title>
+  <title>Study-Site デモ版</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="topbar">
-    <h1>STUDY SITE</h1>
-    <span class="version">DEMO</span>
+    <h1>STUDY-SITE デモ版</h1>
   </header>
 
   <main class="container">
-    <section class="settings">
-      <button id="soundToggle" class="setting-button">🔊 効果音 ON</button>
-      <button id="bgmToggle" class="setting-button">🎵 BGM OFF</button>
+
+    <!-- メニュー -->
+    <section id="menuPage" class="panel page">
+      <div class="menu-title">
+        <p>WELCOME TO</p>
+        <h2>STUDY SITE</h2>
+        <span>英単語を楽しく学ぼう！</span>
+      </div>
+
+      <nav class="menu-list">
+
+        <button class="menu-button" data-page="playPage">
+          <span class="menu-icon">🎮</span>
+          <span class="menu-label">
+            <strong>問題</strong>
+            <small>英単語クイズに挑戦！</small>
+          </span>
+          <span class="menu-arrow">›</span>
+        </button>
+
+        <button class="menu-button" data-page="wordsPage">
+          <span class="menu-icon">📚</span>
+          <span class="menu-label">
+            <strong>単語一覧</strong>
+            <small>意味と例文を確認</small>
+          </span>
+          <span class="menu-arrow">›</span>
+        </button>
+
+        <button class="menu-button" data-page="rulesPage">
+          <span class="menu-icon">📖</span>
+          <span class="menu-label">
+            <strong>ルール</strong>
+            <small>ゲームの遊び方</small>
+          </span>
+          <span class="menu-arrow">›</span>
+        </button>
+
+        <button class="menu-button" data-page="statsPage">
+          <span class="menu-icon">📊</span>
+          <span class="menu-label">
+            <strong>統計</strong>
+            <small>これまでの学習記録</small>
+          </span>
+          <span class="menu-arrow">›</span>
+        </button>
+
+        <!-- アンケート -->
+        <button class="menu-button" data-page="surveyPage">
+          <span class="menu-icon">📝</span>
+          <span class="menu-label">
+            <strong>アンケート(開発中次回のアプデで使用可能)</strong>
+            <small>Study Siteへの感想を送ろう！</small>
+          </span>
+          <span class="menu-arrow">›</span>
+        </button>
+
+      </nav>
+
+      <p class="credit">Created by @HK</p>
     </section>
 
-    <section id="game" class="panel">
-      <div class="status">
-        <span>問題 <b id="number">1 / 10</b></span>
-        <span>HP <b id="hp">❤️❤️❤️</b></span>
-        <span>残り時間 <b id="time">10:00</b></span>
+    <!-- 問題 -->
+    <section id="playPage" class="page hidden">
+      <button class="back-button" data-page="menuPage">
+        ← メニュー
+      </button>
+
+      <div class="settings">
+        <button id="soundToggle" class="setting-button">
+          🔊 効果音 ON
+        </button>
+        <button id="bgmToggle" class="setting-button">
+          🎵 BGM OFF
+        </button>
       </div>
 
-      <div class="progress-track">
-        <div id="progressBar" class="progress-bar"></div>
-      </div>
+      <section id="game" class="panel">
+        <div class="status">
+          <span>問題 <b id="number">1 / 10</b></span>
+          <span>HP <b id="hp">❤️❤️❤️</b></span>
+          <span>時間 <b id="time">10:00</b></span>
+        </div>
 
-      <div class="combo-area">
-        <span>COMBO</span>
-        <strong id="combo">0</strong>
-        <span id="comboMessage"></span>
-      </div>
+        <div class="progress-track">
+          <div id="progressBar" class="progress-bar"></div>
+        </div>
 
-      <div id="questionCard" class="question-card">
-        <p class="question-label">次の英単語の意味は？</p>
-        <h2 id="word">apple</h2>
-      </div>
+        <div class="combo-area">
+          COMBO <strong id="combo">0</strong>
+          <span id="comboMessage"></span>
+        </div>
 
-      <div id="choices" class="choices"></div>
+        <div id="questionCard" class="question-card">
+          <p>次の英単語の意味は？</p>
+          <h2 id="word">apple</h2>
+        </div>
 
-      <div id="feedback" class="feedback hidden">
-        <h3 id="feedbackTitle"></h3>
-        <p id="feedbackText"></p>
-      </div>
+        <div id="choices" class="choices"></div>
 
-      <button id="nextBtn" class="main-button hidden">次の問題へ</button>
+        <div id="feedback" class="feedback hidden">
+          <h3 id="feedbackTitle"></h3>
+          <p id="feedbackText"></p>
+        </div>
+
+        <button id="nextBtn" class="main-button hidden">
+          次の問題へ
+        </button>
+      </section>
+
+      <section id="result" class="panel hidden">
+        <h2>RESULT</h2>
+        <p id="resultMessage" class="result-message"></p>
+
+        <div class="result-stats">
+          <div>
+            <span>スコア</span>
+            <strong id="resultScore">0 / 10</strong>
+          </div>
+          <div>
+            <span>残りHP</span>
+            <strong id="resultHP">❤️❤️❤️</strong>
+          </div>
+          <div>
+            <span>最高コンボ</span>
+            <strong id="resultCombo">0</strong>
+          </div>
+        </div>
+
+        <button id="restartBtn" class="main-button">
+          もう一度プレイ
+        </button>
+
+        <button class="sub-button full-button" data-page="menuPage">
+          メニューに戻る
+        </button>
+      </section>
     </section>
 
-    <section id="result" class="panel hidden">
-      <h2>RESULT</h2>
-      <p id="resultMessage" class="result-message"></p>
+    <!-- 単語一覧 -->
+    <section id="wordsPage" class="panel page hidden">
+      <button class="back-button" data-page="menuPage">
+        ← メニュー
+      </button>
 
-      <div class="result-stats">
-        <div>
-          <span>スコア</span>
-          <strong id="resultScore">0 / 10</strong>
+      <h2 class="page-heading">📚 単語一覧</h2>
+      <p class="section-description">
+        英単語と意味、例文を確認しよう！
+      </p>
+
+      <input
+        id="wordSearch"
+        class="search-input"
+        type="search"
+        placeholder="🔍 英単語・日本語で検索"
+        autocomplete="off"
+      >
+
+      <p id="wordListCount" class="list-count"></p>
+      <div id="wordList" class="word-list"></div>
+    </section>
+
+    <!-- ルール -->
+    <section id="rulesPage" class="panel page hidden">
+      <button class="back-button" data-page="menuPage">
+        ← メニュー
+      </button>
+
+      <h2 class="page-heading">📖 ゲームルール</h2>
+
+      <div class="rule-item">
+        <strong>① 問題数</strong>
+        <p>
+          1回のゲームで最大10問が出題されます。
+          登録された単語からランダムに選ばれます。
+        </p>
+      </div>
+
+      <div class="rule-item">
+        <strong>② 回答方法</strong>
+        <p>
+          4つの日本語の選択肢から、
+          正しい意味を1つ選んでください。
+        </p>
+      </div>
+
+      <div class="rule-item">
+        <strong>③ HP（体力ポイント）</strong>
+        <p>
+          開始時はHPが3あります。
+          不正解になるたびに1減ります。
+          HPが0になったら「結果を見る」を押して終了します。
+        </p>
+      </div>
+
+      <div class="rule-item">
+        <strong>④ 制限時間</strong>
+        <p>
+          制限時間は10分です。
+          時間切れになるとゲーム終了です。
+        </p>
+      </div>
+
+      <div class="rule-item">
+        <strong>⑤ コンボ</strong>
+        <p>
+          連続正解でコンボが増えます。
+          5連続・10連続正解で特別演出が発生します。
+          不正解で0に戻ります。
+        </p>
+      </div>
+
+      <div class="rule-item">
+        <strong>⑥ スコア</strong>
+        <p>
+          正解すると1点加算されます。
+          最大10点です。
+        </p>
+      </div>
+
+      <div class="rule-item">
+        <strong>⑦ サウンド</strong>
+        <p>
+          効果音とBGMはそれぞれ個別にON・OFFできます。
+        </p>
+      </div>
+    </section>
+
+    <!-- 統計 -->
+    <section id="statsPage" class="panel page hidden">
+      <button class="back-button" data-page="menuPage">
+        ← メニュー
+      </button>
+
+      <h2 class="page-heading">📊 統計</h2>
+
+      <div class="statistics-grid">
+        <div class="stat-card">
+          <span>プレイ回数</span>
+          <strong id="statPlays">0</strong>
         </div>
-        <div>
-          <span>残りHP</span>
-          <strong id="resultHP">❤️❤️❤️</strong>
+
+        <div class="stat-card">
+          <span>累計正解数</span>
+          <strong id="statCorrect">0</strong>
         </div>
-        <div>
+
+        <div class="stat-card">
           <span>最高コンボ</span>
-          <strong id="resultCombo">0</strong>
+          <strong id="statCombo">0</strong>
+        </div>
+
+        <div class="stat-card">
+          <span>前回のスコア</span>
+          <strong id="statLastScore">0 / 10</strong>
         </div>
       </div>
-
-      <button id="restartBtn" class="main-button">もう一度プレイ</button>
     </section>
 
-    <section class="panel weak-panel">
-      <div class="weak-heading">
-        <h2>📚 苦手単語リスト</h2>
-        <span id="weakWordCount">0単語</span>
-      </div>
-      <p class="weak-description">間違えた単語が自動で記録されます。</p>
-      <div id="weakWords" class="weak-words">
-        <p class="empty-message">まだ苦手単語はありません。</p>
-      </div>
-      <button id="clearWeakBtn" class="sub-button">苦手単語を削除</button>
+    <!-- アンケート -->
+    <section id="surveyPage" class="panel page hidden">
+      <button class="back-button" data-page="menuPage">
+        ← メニュー
+      </button>
+
+      <h2 class="page-heading">📝 アンケート</h2>
+
+      <p class="section-description">
+        Study Siteをより良くするため、
+        ご意見をお聞かせください！
+      </p>
+
+      <form id="surveyForm" class="survey-form">
+
+        <!-- 満足度 -->
+        <div class="survey-item">
+          <h3>Q1. Study Siteの満足度は？</h3>
+
+          <label>
+            <input
+              type="radio"
+              name="satisfaction"
+              value="とても満足"
+              required
+            >
+            ⭐ とても満足
+          </label>
+
+          <label>
+            <input
+              type="radio"
+              name="satisfaction"
+              value="満足"
+            >
+            🙂 満足
+          </label>
+
+          <label>
+            <input
+              type="radio"
+              name="satisfaction"
+              value="普通"
+            >
+            😐 普通
+          </label>
+
+          <label>
+            <input
+              type="radio"
+              name="satisfaction"
+              value="不満"
+            >
+            🙁 不満
+          </label>
+
+          <label>
+            <input
+              type="radio"
+              name="satisfaction"
+              value="とても不満"
+            >
+            😢 とても不満
+          </label>
+        </div>
+
+        <!-- 改善点 -->
+        <div class="survey-item">
+          <h3>Q2. 改善してほしいところは？</h3>
+
+          <p>複数選択できます。</p>
+
+          <label>
+            <input
+              type="checkbox"
+              name="improvements"
+              value="デザイン"
+            >
+            デザイン
+          </label>
+
+          <label>
+            <input
+              type="checkbox"
+              name="improvements"
+              value="操作性"
+            >
+            操作性
+          </label>
+
+          <label>
+            <input
+              type="checkbox"
+              name="improvements"
+              value="問題の種類"
+            >
+            問題の種類
+          </label>
+
+          <label>
+            <input
+              type="checkbox"
+              name="improvements"
+              value="ゲーム機能"
+            >
+            ゲーム機能
+          </label>
+
+          <label>
+            <input
+              type="checkbox"
+              name="improvements"
+              value="その他"
+            >
+            その他
+          </label>
+        </div>
+
+        <!-- 自由記述 -->
+        <div class="survey-item">
+          <h3>Q3. その他の意見・感想</h3>
+
+          <textarea
+            id="surveyComment"
+            name="comment"
+            maxlength="500"
+            rows="5"
+            placeholder="感想や改善案を入力してください（任意）"
+          ></textarea>
+
+          <small>最大500文字</small>
+        </div>
+
+        <!-- 送信について -->
+        <div class="survey-notice">
+          <p>
+            回答はStudy Siteの改善を目的として使用します。
+          </p>
+          <p>
+            氏名や学校名など、個人を特定できる情報は
+            入力しないでください。
+          </p>
+          <label>
+            <input
+              type="checkbox"
+              id="surveyConsent"
+              required
+            >
+            回答内容をアンケートとして送信することに同意します。
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          id="surveySubmit"
+          class="main-button"
+        >
+          アンケートを送信
+        </button>
+
+        <p
+          id="surveyMessage"
+          role="status"
+          aria-live="polite"
+        ></p>
+
+      </form>
     </section>
 
-    <footer>
-      <p>Created by @HK</p>
-      <p>STUDY SITE DEMO</p>
-    </footer>
+    <footer>Created by @HK</footer>
+
   </main>
 
   <script src="words.js"></script>
