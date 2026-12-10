@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 
 const TOTAL = 10;
 const MAX_HP = 3;
-const GAME_TIME = 600;
+const GAME_TIME = 180;
 
 const KEYS = {
   stats: "studySiteStatsV12",
@@ -21,11 +21,13 @@ let combo = 0;
 let bestCombo = 0;
 let timeLeft = GAME_TIME;
 let timer = null;
+let advanceTimer = null;
+let countdownInterval = null;
 let answered = false;
 let finished = false;
 
 let soundOn = readSetting(KEYS.sound, true);
-let bgmOn = readSetting(KEYS.bgm, false);
+let bgmOn = false;
 
 let audio = null;
 let bgmTimer = null;
@@ -157,10 +159,6 @@ function updateSoundButtons() {
   $("soundToggle").textContent = soundOn
     ? "🔊 効果音 ON"
     : "🔇 効果音 OFF";
-
-  $("bgmToggle").textContent = bgmOn
-    ? "🎵 BGM ON"
-    : "🎵 BGM OFF";
 }
 
 // 配列シャッフル
@@ -199,6 +197,10 @@ function startGame() {
 
   clearInterval(timer);
   timer = null;
+  clearTimeout(advanceTimer);
+  advanceTimer = null;
+  clearInterval(countdownInterval);
+  countdownInterval = null;
   stopBGM();
 
   index = 0;
@@ -241,6 +243,10 @@ function showQuestion() {
   $("word").textContent = item.word;
   $("feedback").classList.add("hidden");
   $("nextBtn").classList.add("hidden");
+  clearInterval(countdownInterval);
+  countdownInterval = null;
+  const oldCountdown = $("feedback").querySelector(".answer-countdown");
+  if (oldCountdown) oldCountdown.remove();
   $("comboMessage").textContent = "";
 
   $("questionCard").classList.remove(
@@ -317,8 +323,15 @@ function answer(selected, selectedButton) {
 
     selectedButton.classList.add("wrong");
     $("feedbackTitle").textContent = "❌ 不正解";
-    $("feedbackText").textContent =
-      `正解は「${item.meaning}」です。${item.explanation || ""}`;
+
+    const explanationLines = [
+      `正解：${item.meaning}`,
+      item.explanation ? `解説：${item.explanation}` : "",
+      item.example ? `例文：${item.example}` : "",
+      item.exampleMeaning ? `日本語：${item.exampleMeaning}` : ""
+    ].filter(Boolean);
+
+    $("feedbackText").textContent = explanationLines.join("\n");
 
     $("questionCard").classList.add("wrong-animation");
     $("game").classList.remove("damage-animation");
@@ -329,14 +342,63 @@ function answer(selected, selectedButton) {
   }
 
   $("feedback").classList.remove("hidden");
-  $("nextBtn").classList.remove("hidden");
-
-  $("nextBtn").textContent =
-    hp <= 0 || index === questions.length - 1
-      ? "結果を見る"
-      : "次の問題へ";
+  $("nextBtn").classList.add("hidden");
 
   updateStatus();
+
+  // 正解なら即時、不正解なら解説を3秒表示してから次へ進む
+  clearTimeout(advanceTimer);
+  advanceTimer = null;
+
+  if (correct) {
+    nextQuestion();
+  } else {
+    // 3秒カウントダウンを表示
+    const oldCountdown = $("feedback").querySelector(".answer-countdown");
+    if (oldCountdown) oldCountdown.remove();
+
+    const countdown = document.createElement("div");
+    countdown.className = "answer-countdown";
+
+    const countdownLabel = document.createElement("div");
+    countdownLabel.className = "answer-countdown-label";
+
+    const countdownNumber = document.createElement("strong");
+    countdownNumber.className = "answer-countdown-number";
+    countdownNumber.textContent = "3";
+
+    const countdownCaption = document.createElement("span");
+    countdownCaption.textContent = "秒後に次の問題へ";
+
+    countdownLabel.append(countdownNumber, countdownCaption);
+
+    const countdownTrack = document.createElement("div");
+    countdownTrack.className = "answer-countdown-track";
+
+    const countdownBar = document.createElement("div");
+    countdownBar.className = "answer-countdown-bar";
+    countdownTrack.appendChild(countdownBar);
+
+    countdown.append(countdownLabel, countdownTrack);
+    $("feedback").appendChild(countdown);
+
+    let remaining = 3;
+    countdownInterval = setInterval(() => {
+      remaining--;
+      countdownNumber.textContent = String(Math.max(remaining, 0));
+      if (remaining <= 0) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+    }, 1000);
+
+    advanceTimer = setTimeout(() => {
+      advanceTimer = null;
+      clearInterval(countdownInterval);
+      countdownInterval = null;
+      nextQuestion();
+    }, 3000);
+  }
 }
 
 // ステータス
@@ -408,6 +470,10 @@ function finishGame(message) {
   finished = true;
   clearInterval(timer);
   timer = null;
+  clearTimeout(advanceTimer);
+  advanceTimer = null;
+  clearInterval(countdownInterval);
+  countdownInterval = null;
   stopBGM();
 
   saveStats();
@@ -515,6 +581,8 @@ document.querySelectorAll("[data-page]").forEach(button => {
     if (target === "menuPage" && timer !== null) {
       clearInterval(timer);
       timer = null;
+      clearTimeout(advanceTimer);
+      advanceTimer = null;
       stopBGM();
     }
 
@@ -523,7 +591,6 @@ document.querySelectorAll("[data-page]").forEach(button => {
 });
 
 // ボタン操作
-$("nextBtn").addEventListener("click", nextQuestion);
 $("restartBtn").addEventListener("click", startGame);
 $("wordSearch").addEventListener("input", renderWordList);
 
@@ -538,21 +605,6 @@ $("soundToggle").addEventListener("click", () => {
   if (soundOn) tone(660);
 });
 
-$("bgmToggle").addEventListener("click", () => {
-  bgmOn = !bgmOn;
-
-  try {
-    localStorage.setItem(KEYS.bgm, String(bgmOn));
-  } catch {}
-
-  updateSoundButtons();
-
-  if (bgmOn && !finished && timer !== null) {
-    startBGM();
-  } else {
-    stopBGM();
-  }
-});
 
 // 初期化
 updateSoundButtons();
